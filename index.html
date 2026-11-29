@@ -44,6 +44,9 @@
   .flash { text-align: center; padding: 28px 20px; }
   .emoji { font-size: 96px; line-height: 1.1; }
   .word { font-size: 44px; font-weight: 800; letter-spacing: 1px; margin: 10px 0 4px; }
+  .syl { font-size: 24px; font-weight: 700; margin: 0 0 6px; } .syl .a { color: #2f62d0; } .syl .b { color: #e07a1f; }
+  .syl i { color: #c9bba8; font-style: normal; margin: 0 3px; } .syl i.gap { margin: 0 8px; }
+  .syl small { display: block; font-size: 14px; color: var(--muted); font-weight: 400; }
   .zh { font-size: 24px; color: var(--muted); }
   .sayb { width: auto; flex: 0 0 auto; border: 0; border-radius: 99px; padding: 10px 20px; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer; }
   .sayb.zhb { background: #f1ebff; color: #5b3fc4; } .sayb.enb { background: #e6efff; color: #2f62d0; }
@@ -185,6 +188,52 @@ async function lookupAudio(word) {
   localStorage.setItem(AUDIO_KEY, JSON.stringify(audioUrls));
   return url;
 }
+// ===== 音節 =====
+// 來源順序：試算表「Syllables／音節」欄 → 內建表（目前單字表的字） → 線上查 Wiktionary（只送出單字，查過記在手機）
+// 查不到就不顯示，寧可不顯示也不亂切
+const SYL = {/*SYL_DATA*/};
+const SYL_KEY = "vocab-syl-v1";
+let sylCache = {};
+try { sylCache = JSON.parse(localStorage.getItem(SYL_KEY)) || {}; } catch {}
+const sylPending = {};
+function lookupSyl(tok) {
+  const key = tok.toLowerCase();
+  if (key in SYL || key in sylCache) return Promise.resolve(SYL[key] ?? sylCache[key]);
+  if (sylPending[key]) return sylPending[key];
+  return sylPending[key] = (async () => {
+    let v = "";
+    try {
+      const r = await fetch(`https://en.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(key)}&prop=wikitext&format=json&origin=*`);
+      if (!r.ok) return "";                                    // 被擋或網路問題：不記錄，下次再試
+      const t = (await r.json())?.parse?.wikitext?.["*"] || "";
+      const m = t.match(/\{\{(?:hyph|hyphenation)\|en\|([^}]*)\}\}/);
+      const parts = m ? m[1].split("|").filter(x => x && !x.includes("=")) : [];
+      if (parts.join("").toLowerCase() === key) v = parts.join("|");
+    } catch { return ""; } finally { delete sylPending[key]; }
+    sylCache[key] = v; localStorage.setItem(SYL_KEY, JSON.stringify(sylCache));
+    return v;
+  })();
+}
+// 把單字切成音節：回傳 [["im","me","di","ate","ly"], ...]（片語每個字一組）；有不知道的字回傳 null
+function sylOf(w) {
+  const toks = w.en.split(/\s+/);
+  const src = w.syl ? w.syl.split(/\s+/) : null;
+  const out = toks.map((tok, i) => {
+    const raw = src ? src[i] : (SYL[tok.toLowerCase()] ?? sylCache[tok.toLowerCase()]);
+    if (!raw) return null;
+    const parts = raw.split(/[|·•\-]/).filter(Boolean);
+    if (parts.join("").toLowerCase() !== tok.toLowerCase().replace(/[^a-z']/g, "")) return null;
+    let at = 0; return parts.map(p => tok.slice(at, at += p.length));   // 保留原本大小寫
+  });
+  return out.every(Boolean) ? out : null;
+}
+function sylHtml(w) {
+  const s = sylOf(w);
+  if (!s) return "";
+  const n = s.flat().length;
+  return `<div class="syl">${s.map(word => word.map((p, i) => `<span class="${i % 2 ? "b" : "a"}">${esc(p)}</span>`).join("<i>·</i>")).join("<i class='gap'></i>")}
+    <small>${n} 個音節</small></div>`;
+}
 // 先把接下來要用的字查好，播放時才不會等
 function prefetchAudio(words) { words.forEach(w => /^[A-Za-z'-]+$/.test(w.en) && lookupAudio(w.en)); }
 
@@ -302,7 +351,7 @@ function showKid(id) {
     ${rangeCard(id)}
     <div class="menu">
       <button class="btn ${k.color}" data-go="cards">📖 單字卡<small>${rangeOf(id) ? `範圍內 ${practiceWords(id).length} 個字全部看一遍` : "看圖、聽發音，一次 10 個字"}</small></button>
-      <button class="btn orange" data-go="quiz">🎯 小測驗<small>${rangeOf(id) ? `範圍內 ${practiceWords(id).length} 個字，每個考一次` : `${id === "small" ? "聽聲音、選圖片" : "選英文、拼拼看"}，答對拿星星`}</small></button>
+      <button class="btn orange" data-go="quiz">🎯 小測驗<small>${rangeOf(id) ? `範圍內 ${practiceWords(id).length} 個字，每個考一次` : `填空格、聽發音，答對拿星星`}</small></button>
     </div>`;
 }
 
@@ -334,6 +383,7 @@ function showCard() {
     <div class="card flash pop">
       ${hasPic(w) ? `<div class="emoji">${w.emoji}</div>` : ""}
       <div class="word">${esc(w.en)}</div>
+      <div id="sylBox">${sylHtml(w)}</div>
       <div class="zh">${esc(w.zh)}</div>
       ${cur === "big" && w.ex ? `<div class="ex">${esc(w.ex)}</div>` : ""}
       <div class="says">${zhSay(w.zh)}${enSay(w.en)}${cur === "big" && w.ex ? enSay(w.ex, "sm", "英語例句🔈") : ""}</div>
@@ -343,6 +393,10 @@ function showCard() {
       <button class="btn green" data-card="ok">😎 我會了</button>
     </div>`;
   setTimeout(() => speak(w.en), 250);
+  if (!sylOf(w) && !w.syl) Promise.all(w.en.split(/\s+/).map(lookupSyl)).then(() => {   // 線上查到就補上
+    const box = document.getElementById("sylBox");
+    if (box && deck[di] === w) box.innerHTML = sylHtml(w);
+  });
 }
 function cardAnswer(ok) {
   const w = deck[di], b = boxOf(cur, w.en);
@@ -354,15 +408,13 @@ function cardAnswer(ok) {
 let qs = [], qi = 0, score = 0, locked = false;
 function startQuiz() {
   const pool = wordsOf(cur);   // 選項的「錯誤答案」可以用範圍外的字
-  if (pool.length < 4) return alert(`單字至少要 4 個才能測驗喔（現在有 ${pool.length} 個）\n請爸爸媽媽到「⚙️ 家長區」加單字`);
+  if (!pool.length) return alert("還沒有單字喔！請爸爸媽媽到「⚙️ 家長區」加單字");
   if (!practiceWords(cur).length) return alert("這個範圍沒有單字，換一個範圍試試看");
   // 有選範圍：範圍內每個字都考一次（順序打亂）；沒選：出 10 題
   qs = (rangeOf(cur) ? shuffle(practiceWords(cur)) : pickWords(cur, 10)).map(w => {
     const others = shuffle(pool.filter(x => x.en !== w.en)).slice(0, 3);
     const opts = shuffle([w, ...others]);
-    let type; const r = Math.random(), canBlank = letterIdx(w.en).length >= 3;
-    if (cur === "small") type = canBlank && r < 0.35 ? "blank" : (hasPic(w) && r < 0.6) ? "picword" : "listen";
-    else type = canBlank && r < 0.4 ? "blank" : (w.en.length <= 8 && r < 0.7) ? "spell" : "zh2en";
+    const type = "blank";                                     // 2026-11-29 Ben：小測驗只出填空題（固定有國語、英語發音）
     return { w, opts, type, blanks: type === "blank" ? chooseBlanks(cur, w.en) : null };
   });
   qi = 0; score = 0; prefetchAudio(qs.map(q => q.w)); showQ();
@@ -373,7 +425,7 @@ function letterIdx(en) { return [...en].map((c, i) => /[A-Za-z]/.test(c) ? i : -
 function chooseBlanks(id, en) {
   const idx = letterIdx(en), L = idx.length;
   let n = id === "big" ? Math.min(4, Math.max(1, Math.round(L * 0.4))) : (L <= 4 ? 1 : 2);
-  n = Math.min(n, L - 1);                                   // 至少留一個字母當提示
+  n = Math.max(1, Math.min(n, L - 1));                      // 至少留一個字母當提示（只有 1 個字母就挖它）
   db[id].blanks = db[id].blanks || {};
   const key = en.toLowerCase(), h = db[id].blanks[key] || { last: [], used: {} };
   const fresh = idx.filter(i => !h.last.includes(i)), old = idx.filter(i => h.last.includes(i));
@@ -563,7 +615,7 @@ async function syncSheet(id) {
   const head = (rows[hr] || []).map(lc);
   const find = re => head.findIndex((h, i) => i >= lo && (c0 < 0 || i <= lo + 2) && re.test(h));
   if (find(EN) >= 0) {
-    ci = { en: find(EN), zh: find(/中文|chinese|meaning|意思|翻譯/), ex: find(/例句|example|sentence/), no: find(/(^|\s)no\.?$|編號|序號|號碼|^#$/) };
+    ci = { en: find(EN), zh: find(/中文|chinese|meaning|意思|翻譯/), ex: find(/例句|example|sentence/), no: find(/(^|\s)no\.?$|編號|序號|號碼|^#$/), syl: find(/syllable|音節/) };
     start = hr + 1;
   } else if (c0 >= 0) {
     ci = { en: c0, zh: c0 + 1, ex: -1 }; start = r0 + 1;
@@ -573,16 +625,18 @@ async function syncSheet(id) {
   const byEn = new Map(wordsOf(id).map(w => [w.en.toLowerCase(), w]));
   for (const r of rows.slice(start)) {
     const en = (r[ci.en] || "").replace(/\s+/g, " ").trim(), zh = ci.zh >= 0 ? (r[ci.zh] || "") : "";
+    const syl = ci.syl >= 0 ? (r[ci.syl] || "").trim() : "";
     const nv = ci.no >= 0 ? parseInt(r[ci.no], 10) : NaN, no = Number.isFinite(nv) ? nv : undefined;
     if (!en || !/[A-Za-z]/.test(en)) continue;
     if (have.has(en.toLowerCase())) {                       // 已經有的字：只更新編號
       const w = byEn.get(en.toLowerCase());
       if (w && no !== undefined && w.no !== no) { w.no = no; renum++; }
+      if (w && syl && w.syl !== syl) w.syl = syl;
       dup++; continue;
     }
     if (!zh) { noZh.push(en); continue; }
     have.add(en.toLowerCase());
-    db[id].custom.push({ en, zh, emoji: "🔤", ex: ci.ex >= 0 ? (r[ci.ex] || "") : "", added: now, ...(no !== undefined ? { no } : {}) });
+    db[id].custom.push({ en, zh, emoji: "🔤", ex: ci.ex >= 0 ? (r[ci.ex] || "") : "", added: now, ...(no !== undefined ? { no } : {}), ...(syl ? { syl } : {}) });
     added.push(en);
   }
   db[id].lastSync = now; save();
