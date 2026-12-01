@@ -131,14 +131,17 @@ function wordsOf(id) { return db[id].custom; }
 function rangeOf(id) {
   const r = db[id].range;
   if (r && r.sb) return wordsOf(id).some(w => w.sb === r.sb) ? r : null;   // 試算表改掉這個單元 → 回到全部
+  if (r && r.sp) return wordsOf(id).some(w => w.sp === r.sp) ? r : null;
   return r && r.from != null && r.to != null ? r : null;
 }
 function practiceWords(id) {
   const r = rangeOf(id);
   if (!r) return wordsOf(id);
   if (r.sb) return wordsOf(id).filter(w => w.sb === r.sb).sort((a, b) => a.sbi - b.sbi);
+  if (r.sp) return wordsOf(id).filter(w => w.sp === r.sp).sort((a, b) => (a.no ?? 0) - (b.no ?? 0));
   return wordsOf(id).filter(w => w.no != null && w.no >= r.from && w.no <= r.to);
 }
+const spLists = id => [...new Set(wordsOf(id).map(w => w.sp).filter(Boolean))];
 const sbGroups = id => [...new Set(wordsOf(id).map(w => w.sb).filter(Boolean))];
 const sbLabel = sb => { const [b, u, g] = sb.split("|"); return `${b}${u ? ` Unit ${u}` : ""}${g ? ` ${g}` : ""}`; };
 const numbers = id => [...new Set(wordsOf(id).map(w => w.no).filter(n => n != null))].sort((a, b) => a - b);
@@ -368,12 +371,13 @@ function showKid(id) {
 }
 
 function rangeCard(id) {
-  const nums = numbers(id), sbs = sbGroups(id);
+  const nums = numbers(id), sbs = sbGroups(id), sps = spLists(id);
   if (!nums.length && !sbs.length) return "";
-  const r = rangeOf(id), byNo = r && !r.sb;
-  const sbBtns = sbs.length ? `<div class="sbs">${sbs.map(sb => `<button class="sbb ${r && r.sb === sb ? "on" : ""}" data-sb="${id}|${esc(sb)}">📘 ${esc(sbLabel(sb))}</button>`).join("")}</div>` : "";
+  const r = rangeOf(id), byNo = r && r.from != null;
+  const spBtn = sp => `<button class="sbb ${r && r.sp === sp ? "on" : ""}" data-sp="${id}|${esc(sp)}">📗 ${esc(sp)}</button>`;
+  const sbBtns = sbs.length || sps.length ? `<div class="sbs">${sps.map(spBtn).join("")}${sbs.map(sb => `<button class="sbb ${r && r.sb === sb ? "on" : ""}" data-sb="${id}|${esc(sb)}">📘 ${esc(sbLabel(sb))}</button>`).join("")}</div>` : "";
   const cnt = practiceWords(id).length;
-  const now = !r ? `現在練全部 ${cnt} 個字` : r.sb ? `現在練 ${esc(sbLabel(r.sb))}，共 ${cnt} 個字` : `現在練第 ${r.from}～${r.to} 號，共 ${cnt} 個字`;
+  const now = !r ? `現在練全部 ${cnt} 個字` : r.sb ? `現在練 ${esc(sbLabel(r.sb))}，共 ${cnt} 個字` : r.sp ? `現在練 ${esc(r.sp)} 全部，共 ${cnt} 個字` : `現在練第 ${r.from}～${r.to} 號，共 ${cnt} 個字`;
   if (!nums.length) return `<div class="card"><b>📌 練習範圍</b>${sbBtns}
     <div class="range"><button class="btn gray" data-rngall="${id}" style="font-size:16px;padding:10px 14px">全部</button></div><div class="muted">${now}</div></div>`;
   const from = byNo ? r.from : nums[0], to = byNo ? r.to : nums[nums.length - 1];
@@ -390,7 +394,7 @@ function startCards() {
   if (!wordsOf(cur).length) return alert("還沒有單字喔！請爸爸媽媽到「⚙️ 家長區」加單字");
   if (!practiceWords(cur).length) return alert("這個範圍沒有單字，換一個範圍試試看");
   // 有選範圍：範圍內每個字都看一遍（照編號順序）；沒選：挑 10 個最需要複習的
-  deck = rangeOf(cur) ? (rangeOf(cur).sb ? practiceWords(cur) : [...practiceWords(cur)].sort((a, b) => a.no - b.no)) : pickWords(cur, 10);
+  deck = rangeOf(cur) ? (rangeOf(cur).sb || rangeOf(cur).sp ? practiceWords(cur) : [...practiceWords(cur)].sort((a, b) => a.no - b.no)) : pickWords(cur, 10);
   di = 0; prefetchAudio(deck); showCard();
 }
 function showCard() {
@@ -648,17 +652,22 @@ async function syncSheet(id) {
     if (w) {
       if (x.no !== undefined && w.no !== x.no) { w.no = x.no; renum++; }
       if (x.syl && w.syl !== x.syl) w.syl = x.syl;
+      if (x.sp !== undefined && x.no !== undefined && (w.sp || "") !== x.sp) { if (x.sp) w.sp = x.sp; else delete w.sp; }
       if (x.sb && (w.sb !== x.sb || w.sbi !== x.sbi)) { w.sb = x.sb; w.sbi = x.sbi; }
       dup++; return;
     }
     if (!zh) { noZh.push(en); return; }
     const nw = { en, zh, emoji: "🔤", ex: x.ex || "", added: now };
-    for (const k of ["no", "syl", "sb", "sbi"]) if (x[k] !== undefined && x[k] !== "") nw[k] = x[k];
+    for (const k of ["no", "syl", "sb", "sbi", "sp"]) if (x[k] !== undefined && x[k] !== "") nw[k] = x[k];
     db[id].custom.push(nw); byEn.set(en.toLowerCase(), nw); added.push(en);
   };
+  // 編號那一欄的標題當清單名稱：「Justin Spelling Bee No.」→「Spelling Bee」（只寫「Ethan No.」就沒有名稱）
+  let listName = ci.no >= 0 && start === hr + 1 ? String(rows[hr][ci.no] || "") : "";
+  for (const n of [...names, ...otherNames]) if (n) listName = listName.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "");
+  listName = listName.replace(/(^|\s)no\.?(\s|$)|編號|序號|號碼|#/ig, " ").replace(/\s+/g, " ").trim();
   for (const r of rows.slice(start)) {
     const nv = ci.no >= 0 ? parseInt(r[ci.no], 10) : NaN;
-    take(r[ci.en], ci.zh >= 0 ? r[ci.zh] : "", { no: Number.isFinite(nv) ? nv : undefined,
+    take(r[ci.en], ci.zh >= 0 ? r[ci.zh] : "", { sp: listName, no: Number.isFinite(nv) ? nv : undefined,
       syl: ci.syl >= 0 ? (r[ci.syl] || "").trim() : "", ex: ci.ex >= 0 ? r[ci.ex] : "" });
   }
   // 同一分頁右邊的「課本單字」區（例如 SB Unit／Group／English／Chinese）：沒有編號，用單元＋組別分
@@ -825,6 +834,7 @@ app.addEventListener("click", e => {
   if (d.go === "parent") return showParent();
   if (d.list) return showList(d.list);
   if (d.sync) { const inp = app.querySelector(`[data-sheet="${d.sync}"]`); if (inp) { db[d.sync].sheet = inp.value.trim(); save(); } return syncSheet(d.sync); }
+  if (d.sp) { const i = d.sp.indexOf("|"); db[d.sp.slice(0, i)].range = { sp: d.sp.slice(i + 1) }; save(); return showKid(d.sp.slice(0, i)); }
   if (d.sb) { const i = d.sb.indexOf("|"); db[d.sb.slice(0, i)].range = { sb: d.sb.slice(i + 1) }; save(); return showKid(d.sb.slice(0, i)); }
   if (d.rngall) { db[d.rngall].range = null; save(); return showKid(d.rngall); }
   if (d.say) return speak(d.say);
@@ -886,7 +896,7 @@ app.addEventListener("click", e => {
 });
 app.addEventListener("change", e => {
   if (e.target.dataset.rng) {
-    const [id, end] = e.target.dataset.rng.split(":"), nums = numbers(id), cr = rangeOf(id), r = cr && !cr.sb ? { ...cr } : { from: nums[0], to: nums[nums.length - 1] };
+    const [id, end] = e.target.dataset.rng.split(":"), nums = numbers(id), cr = rangeOf(id), r = cr && cr.from != null ? { ...cr } : { from: nums[0], to: nums[nums.length - 1] };
     const v = parseInt(e.target.value, 10);
     if (!Number.isFinite(v)) return showKid(id);                  // 空白或亂打 → 還原
     r[end] = Math.min(nums[nums.length - 1], Math.max(nums[0], v)); // 超出範圍就拉回最小／最大編號
