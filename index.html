@@ -206,7 +206,7 @@ async function lookupAudio(word) {
 // ===== 音節 =====
 // 來源順序：試算表「Syllables／音節」欄 → 內建表（目前單字表的字） → 線上查 Wiktionary（只送出單字，查過記在手機）
 // 查不到就不顯示，寧可不顯示也不亂切
-const SYL = {"secret":"se|cret","share":"share","with":"with","tease":"tease","trust":"trust","lie":"lie","hurt":"hurt","each":"each","other":"oth|er","best":"best","doll":"doll","either":"ei|ther","ask":"ask","special":"spe|cial","tell":"tell","burger":"bur|ger","lunch":"lunch","fell":"fell","down":"down","truth":"truth","help":"help","care":"care","about":"a|bout","cheer":"cheer","on":"on","listen":"lis|ten","to":"to","accident":"ac|ci|dent","address":"ad|dress","airport":"air|port","america":"a|mer|i|ca","appear":"ap|pear","arrive":"ar|rive","attend":"at|tend","australia":"aus|tra|lia","awesome":"awe|some","baked":"baked","balcony":"bal|co|ny","barbecue":"bar|be|cue","basement":"base|ment","bathtub":"bath|tub","beautiful":"beau|ti|ful","become":"be|come","beef":"beef","bitter":"bit|ter","book":"book","bookstore":"book|store","broccoli":"broc|co|li","calendar":"cal|en|dar","canada":"can|a|da","cancel":"can|cel","carefully":"care|ful|ly","carpet":"car|pet","cashier":"cash|ier","celebrate":"cel|e|brate","cell":"cell","cereal":"ce|re|al","change":"change","check":"check","cheese":"cheese","cheeseburger":"cheese|bur|ger","cherry":"cher|ry","chicken":"chick|en","choose":"choose","christmas":"christ|mas","cinema":"cin|e|ma","clinic":"clin|ic","comic":"com|ic","contest":"con|test","convenient":"con|ve|nient","correctly":"cor|rect|ly","country":"coun|try","course":"course","cucumber":"cu|cum|ber","customer":"cus|tom|er","delicious":"de|li|cious","dessert":"des|sert","detail":"de|tail","dictionary":"dic|tion|ar|y","discount":"dis|count","discuss":"dis|cuss","dizzy":"diz|zy","dolphin":"dol|phin","donkey":"don|key","downstairs":"down|stairs","drugstore":"drug|store","dumpling":"dump|ling","england":"eng|land","family":"fam|i|ly","fast":"fast","fever":"fe|ver","fire":"fire","food":"food","friendly":"friend|ly","fruity":"fruit|y","funny":"fun|ny","furniture":"fur|ni|ture","games":"games","garage":"ga|rage","greasy":"greas|y","guava":"gua|va","hamburger":"ham|bur|ger","headache":"head|ache","healthy":"health|y","hobby":"hob|by","hometown":"home|town","hospital":"hos|pi|tal","humble":"hum|ble","immediately":"im|me|di|ate|ly","important":"im|por|tant","improve":"im|prove","include":"in|clude","information":"in|for|ma|tion","introduce":"in|tro|duce","invite":"in|vite","jewelry":"jew|el|ry","join":"join","ketchup":"ketch|up","kitchen":"kitch|en","ladder":"lad|der","laptop":"lap|top","lemonade":"lem|on|ade","library":"li|brar|y","living":"liv|ing","lovely":"love|ly","magazine":"mag|a|zine","main":"main","medium":"me|di|um","meet":"meet","message":"mes|sage","messy":"mess|y","mirror":"mir|ror","monster":"mon|ster","mushroom":"mush|room","napkin":"nap|kin","naughty":"naugh|ty","nephew":"neph|ew","niece":"niece","nose":"nose","notebook":"note|book","office":"of|fice","painful":"pain|ful","patient":"pa|tient","peanuts":"pea|nuts","penguin":"pen|guin","perfect":"per|fect","phone":"phone","pillow":"pil|low","pocket":"pock|et","pork":"pork","post":"post","potato":"po|ta|to","pour":"pour","practice":"prac|tice","prepare":"pre|pare","present":"pres|ent","pretend":"pre|tend","prince":"prince","program":"pro|gram","promise":"prom|ise","pumpkin":"pump|kin","receipt":"re|ceipt","recommend":"rec|om|mend","recover":"re|cov|er","reservation":"res|er|va|tion","restaurant":"res|tau|rant","roast":"roast","room":"room","roommate":"room|mate","runny":"run|ny","sandwich":"sand|wich","schedule":"sched|ule","scissors":"scis|sors","scream":"scream","shadow":"shad|ow","shout":"shout","shrimp":"shrimp","sink":"sink","sore":"sore","spaghetti":"spa|ghet|ti","spicy":"spic|y","sports":"sports","stapler":"sta|pler","station":"sta|tion","stationery":"sta|tion|er|y","steak":"steak","stomachache":"stom|ach|ache","straw":"straw","stuffy":"stuff|y","supermarket":"su|per|mar|ket","supersize":"su|per|size","surprise":"sur|prise","sweet":"sweet","tennis":"ten|nis","thirsty":"thirst|y","throat":"throat","throw":"throw","toilet":"toi|let","toolbox":"tool|box","toothache":"tooth|ache","train":"train","understand":"un|der|stand","video":"vid|e|o","volleyball":"vol|ley|ball","waitress":"wait|ress","wizard":"wiz|ard","yard":"yard","yogurt":"yo|gurt"};
+const SYL = {"be":"be","better":"bet|ter","crush":"crush","date":"date","dinner":"din|ner","guess":"guess","had":"had","stuff":"stuff","supposed":"sup|posed","secret":"se|cret","share":"share","with":"with","tease":"tease","trust":"trust","lie":"lie","hurt":"hurt","each":"each","other":"oth|er","best":"best","doll":"doll","either":"ei|ther","ask":"ask","special":"spe|cial","tell":"tell","burger":"bur|ger","lunch":"lunch","fell":"fell","down":"down","truth":"truth","help":"help","care":"care","about":"a|bout","cheer":"cheer","on":"on","listen":"lis|ten","to":"to","accident":"ac|ci|dent","address":"ad|dress","airport":"air|port","america":"a|mer|i|ca","appear":"ap|pear","arrive":"ar|rive","attend":"at|tend","australia":"aus|tra|lia","awesome":"awe|some","baked":"baked","balcony":"bal|co|ny","barbecue":"bar|be|cue","basement":"base|ment","bathtub":"bath|tub","beautiful":"beau|ti|ful","become":"be|come","beef":"beef","bitter":"bit|ter","book":"book","bookstore":"book|store","broccoli":"broc|co|li","calendar":"cal|en|dar","canada":"can|a|da","cancel":"can|cel","carefully":"care|ful|ly","carpet":"car|pet","cashier":"cash|ier","celebrate":"cel|e|brate","cell":"cell","cereal":"ce|re|al","change":"change","check":"check","cheese":"cheese","cheeseburger":"cheese|bur|ger","cherry":"cher|ry","chicken":"chick|en","choose":"choose","christmas":"christ|mas","cinema":"cin|e|ma","clinic":"clin|ic","comic":"com|ic","contest":"con|test","convenient":"con|ve|nient","correctly":"cor|rect|ly","country":"coun|try","course":"course","cucumber":"cu|cum|ber","customer":"cus|tom|er","delicious":"de|li|cious","dessert":"des|sert","detail":"de|tail","dictionary":"dic|tion|ar|y","discount":"dis|count","discuss":"dis|cuss","dizzy":"diz|zy","dolphin":"dol|phin","donkey":"don|key","downstairs":"down|stairs","drugstore":"drug|store","dumpling":"dump|ling","england":"eng|land","family":"fam|i|ly","fast":"fast","fever":"fe|ver","fire":"fire","food":"food","friendly":"friend|ly","fruity":"fruit|y","funny":"fun|ny","furniture":"fur|ni|ture","games":"games","garage":"ga|rage","greasy":"greas|y","guava":"gua|va","hamburger":"ham|bur|ger","headache":"head|ache","healthy":"health|y","hobby":"hob|by","hometown":"home|town","hospital":"hos|pi|tal","humble":"hum|ble","immediately":"im|me|di|ate|ly","important":"im|por|tant","improve":"im|prove","include":"in|clude","information":"in|for|ma|tion","introduce":"in|tro|duce","invite":"in|vite","jewelry":"jew|el|ry","join":"join","ketchup":"ketch|up","kitchen":"kitch|en","ladder":"lad|der","laptop":"lap|top","lemonade":"lem|on|ade","library":"li|brar|y","living":"liv|ing","lovely":"love|ly","magazine":"mag|a|zine","main":"main","medium":"me|di|um","meet":"meet","message":"mes|sage","messy":"mess|y","mirror":"mir|ror","monster":"mon|ster","mushroom":"mush|room","napkin":"nap|kin","naughty":"naugh|ty","nephew":"neph|ew","niece":"niece","nose":"nose","notebook":"note|book","office":"of|fice","painful":"pain|ful","patient":"pa|tient","peanuts":"pea|nuts","penguin":"pen|guin","perfect":"per|fect","phone":"phone","pillow":"pil|low","pocket":"pock|et","pork":"pork","post":"post","potato":"po|ta|to","pour":"pour","practice":"prac|tice","prepare":"pre|pare","present":"pres|ent","pretend":"pre|tend","prince":"prince","program":"pro|gram","promise":"prom|ise","pumpkin":"pump|kin","receipt":"re|ceipt","recommend":"rec|om|mend","recover":"re|cov|er","reservation":"res|er|va|tion","restaurant":"res|tau|rant","roast":"roast","room":"room","roommate":"room|mate","runny":"run|ny","sandwich":"sand|wich","schedule":"sched|ule","scissors":"scis|sors","scream":"scream","shadow":"shad|ow","shout":"shout","shrimp":"shrimp","sink":"sink","sore":"sore","spaghetti":"spa|ghet|ti","spicy":"spic|y","sports":"sports","stapler":"sta|pler","station":"sta|tion","stationery":"sta|tion|er|y","steak":"steak","stomachache":"stom|ach|ache","straw":"straw","stuffy":"stuff|y","supermarket":"su|per|mar|ket","supersize":"su|per|size","surprise":"sur|prise","sweet":"sweet","tennis":"ten|nis","thirsty":"thirst|y","throat":"throat","throw":"throw","toilet":"toi|let","toolbox":"tool|box","toothache":"tooth|ache","train":"train","understand":"un|der|stand","video":"vid|e|o","volleyball":"vol|ley|ball","waitress":"wait|ress","wizard":"wiz|ard","yard":"yard","yogurt":"yo|gurt"};
 const SYL_KEY = "vocab-syl-v1";
 let sylCache = {};
 try { sylCache = JSON.parse(localStorage.getItem(SYL_KEY)) || {}; } catch {}
@@ -645,11 +645,14 @@ async function syncSheet(id) {
   const added = [], noZh = [], now = Date.now(); let dup = 0, renum = 0;
   const byEn = new Map(wordsOf(id).map(w => [w.en.toLowerCase(), w]));
   // 一列一個字：已經有的只更新編號／音節／課本單元，新的才加入
+  const seen = new Set(), seenSb = new Set();             // 這次在試算表看到的字（拿來清掉試算表已經刪掉／改掉的字）
   const take = (en, zh, x) => {
     en = (en || "").replace(/\s+/g, " ").trim(); zh = (zh || "").trim();
     if (!en || !/[A-Za-z]/.test(en)) return;
+    seen.add(en.toLowerCase()); if (x.sb) seenSb.add(en.toLowerCase());
     const w = byEn.get(en.toLowerCase());
     if (w) {
+      w.src = "sheet";
       if (x.no !== undefined && w.no !== x.no) { w.no = x.no; renum++; }
       if (x.syl && w.syl !== x.syl) w.syl = x.syl;
       if (x.sp !== undefined && x.no !== undefined && (w.sp || "") !== x.sp) { if (x.sp) w.sp = x.sp; else delete w.sp; }
@@ -657,7 +660,7 @@ async function syncSheet(id) {
       dup++; return;
     }
     if (!zh) { noZh.push(en); return; }
-    const nw = { en, zh, emoji: "🔤", ex: x.ex || "", added: now };
+    const nw = { en, zh, emoji: "🔤", ex: x.ex || "", added: now, src: "sheet" };
     for (const k of ["no", "syl", "sb", "sbi", "sp"]) if (x[k] !== undefined && x[k] !== "") nw[k] = x[k];
     db[id].custom.push(nw); byEn.set(en.toLowerCase(), nw); added.push(en);
   };
@@ -690,12 +693,24 @@ async function syncSheet(id) {
       prevEnd = Math.max(e, zc);
     });
   }
+  // 試算表是單字來源：從試算表來的字（有編號或課本單元），試算表裡已經沒有了就跟著拿掉（例如改錯字）
+  // 家長在 App 裡手動加的字不動；這次一個字都沒讀到（可能讀錯）就不清
+  let removed = [];
+  if (seen.size) {
+    // 舊版匯入的字沒有 src 記號：有編號、清單或課本單元的也算從試算表來的
+    const fromSheet = w => w.src === "sheet" || w.no != null || !!w.sb || !!w.sp;
+    const gone = w => fromSheet(w) && !seen.has(w.en.toLowerCase());
+    removed = db[id].custom.filter(gone).map(w => w.en);
+    db[id].custom = db[id].custom.filter(w => !gone(w));
+    for (const w of db[id].custom) if (w.sb && !seenSb.has(w.en.toLowerCase())) { delete w.sb; delete w.sbi; }
+  }
   db[id].lastSync = now; save();
   const list = a => a.slice(0, 8).join("、") + (a.length > 8 ? "…" : "");
   show([
     added.length ? `✅ 新增 ${added.length} 個：${list(added)}` : "✅ 沒有新單字",
     dup ? `已經有的 ${dup} 個，跳過` : "",
     renum ? `🔢 更新了 ${renum} 個字的編號` : "",
+    removed.length ? `🗑 試算表已經沒有的 ${removed.length} 個字，App 也拿掉了：${list(removed)}` : "",
     noZh.length ? `✏️ 還沒填中文的 ${noZh.length} 個（${list(noZh)}）先跳過，在試算表填好中文再按一次` : ""
   ].filter(Boolean).join("\n"));
 }
