@@ -31,6 +31,7 @@
   .kid span { color: var(--muted); font-size: 15px; }
   .menu { display: grid; gap: 14px; }
   .range { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; }
+  .lvtag { font-size: 13px; color: var(--muted); text-align: right; margin: -6px 0 -10px; }
   .sbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .sbb { width: auto; border: 2px solid #eadfcd; background: #fff; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); cursor: pointer; }
   .sbb.on { border-color: var(--small); background: #f1ebff; color: #5b3fc4; }
@@ -364,12 +365,26 @@ function showKid(id) {
       <div class="progress"><i style="width:${total ? got / total * 100 : 0}%"></i></div>
       <div class="muted">答對越多次，單字就越「熟」；不熟的字會更常出現</div></div>
     ${rangeCard(id)}
+    ${levelCard(id)}
     <div class="menu">
       <button class="btn ${k.color}" data-go="cards">📖 單字卡<small>${rangeOf(id) ? `範圍內 ${practiceWords(id).length} 個字全部看一遍` : "看圖、聽發音，一次 10 個字"}</small></button>
       <button class="btn orange" data-go="quiz">🎯 小測驗<small>${rangeOf(id) ? `範圍內 ${practiceWords(id).length} 個字，每個考一次` : `填空格、聽發音，答對拿星星`}</small></button>
     </div>`;
 }
 
+// --- 測驗等級：挖掉的字母越多越難，答對拿的星星也越多 ---
+const LEVELS = {
+  1: { name: "簡單", tip: id => id === "big" ? "挖掉幾個字母" : "挖掉 1～2 個字母" },
+  2: { name: "進階", tip: () => "挖掉大約 7 成字母" },
+  3: { name: "挑戰", tip: () => "整個字自己拼，一個字母都不給" }
+};
+const levelOf = id => LEVELS[db[id].level] ? db[id].level : 1;
+function levelCard(id) {
+  const lv = levelOf(id);
+  return `<div class="card"><b>🎯 測驗等級</b>
+    <div class="sbs">${Object.entries(LEVELS).map(([n, L]) => `<button class="sbb ${+n === lv ? "on" : ""}" data-lvl="${id}|${n}">${"⭐".repeat(+n)} ${L.name}</button>`).join("")}</div>
+    <div class="muted" style="margin-top:8px">${LEVELS[lv].tip(id)}，答對一題拿 ${lv} 顆 ⭐</div></div>`;
+}
 function rangeCard(id) {
   const nums = numbers(id), sbs = sbGroups(id), sps = spLists(id);
   if (!nums.length && !sbs.length) return "";
@@ -426,7 +441,7 @@ function cardAnswer(ok) {
 }
 
 // --- 小測驗 ---
-let qs = [], qi = 0, score = 0, locked = false;
+let qs = [], qi = 0, score = 0, locked = false, quizLv = 1;
 function startQuiz() {
   const pool = wordsOf(cur);   // 選項的「錯誤答案」可以用範圍外的字
   if (!pool.length) return alert("還沒有單字喔！請爸爸媽媽到「⚙️ 家長區」加單字");
@@ -438,15 +453,18 @@ function startQuiz() {
     const type = "blank";                                     // 2026-11-29 Ben：小測驗只出填空題（固定有國語、英語發音）
     return { w, opts, type, blanks: type === "blank" ? chooseBlanks(cur, w.en) : null };
   });
-  qi = 0; score = 0; prefetchAudio(qs.map(q => q.w)); showQ();
+  qi = 0; score = 0; quizLv = levelOf(cur); prefetchAudio(qs.map(q => q.w)); showQ();
 }
 // --- 挖空格：每次挖不同的字母 ---
 // 記住每個字上次挖了哪幾格、每一格被挖過幾次；下次先挑「上次沒挖、被挖最少次」的位置
 function letterIdx(en) { return [...en].map((c, i) => /[A-Za-z]/.test(c) ? i : -1).filter(i => i >= 0); }
 function chooseBlanks(id, en) {
   const idx = letterIdx(en), L = idx.length;
-  let n = id === "big" ? Math.min(4, Math.max(1, Math.round(L * 0.4))) : (L <= 4 ? 1 : 2);
-  n = Math.max(1, Math.min(n, L - 1));                      // 至少留一個字母當提示（只有 1 個字母就挖它）
+  const lv = levelOf(id);
+  let n = lv === 3 ? L                                        // 挑戰：全部挖掉
+    : lv === 2 ? Math.round(L * 0.7)                          // 進階：挖掉約 7 成
+    : id === "big" ? Math.min(4, Math.max(1, Math.round(L * 0.4))) : (L <= 4 ? 1 : 2);
+  if (lv < 3) n = Math.max(1, Math.min(n, L - 1));          // 至少留一個字母當提示（只有 1 個字母就挖它）
   db[id].blanks = db[id].blanks || {};
   const key = en.toLowerCase(), h = db[id].blanks[key] || { last: [], used: {} };
   const fresh = idx.filter(i => !h.last.includes(i)), old = idx.filter(i => h.last.includes(i));
@@ -458,16 +476,17 @@ function chooseBlanks(id, en) {
   return pick;
 }
 function blankDecoys(id, missing) {
-  const k = id === "big" ? 2 : 1, abc = "abcdefghijklmnopqrstuvwxyz".split("").filter(c => !missing.includes(c));
+  const lv = levelOf(id), k = lv === 1 ? (id === "big" ? 2 : 1) : (id === "big" ? 3 : 2), abc = "abcdefghijklmnopqrstuvwxyz".split("").filter(c => !missing.includes(c));
   return shuffle(abc).slice(0, k);
 }
 
 function showQ() {
   locked = false;
   if (qi >= qs.length) {
-    db[cur].stars += score; save();
+    const got = score * quizLv;
+    db[cur].stars += got; save();
     const pct = score / qs.length, msg = pct >= 0.9 ? "太厲害了！🏆" : pct >= 0.6 ? "很棒喔！再一次會更好 💪" : "沒關係，多看幾次單字卡就會了 🌱";
-    return showDone(`答對 ${score} / ${qs.length} 題`, `拿到 ⭐ × ${score}　${msg}`, "quiz");
+    return showDone(`答對 ${score} / ${qs.length} 題`, `拿到 ⭐ × ${got}（${LEVELS[quizLv].name}，一題 ${quizLv} 顆）　${msg}`, "quiz");
   }
   const { w, opts, type } = qs[qi];
   let body = "";
@@ -503,7 +522,7 @@ function showQ() {
     spelled = [];
   }
   app.innerHTML = header(`🎯 第 ${qi + 1} / ${qs.length} 題`, "kid") +
-    `<div class="card q pop">${body}<div class="feedback" id="fb"></div></div>`;
+    `<div class="card q pop"><div class="lvtag">${"⭐".repeat(quizLv)} ${LEVELS[quizLv].name}</div>${body}<div class="feedback" id="fb"></div></div>`;
 }
 function judge(ok) {
   locked = true;
@@ -849,6 +868,7 @@ app.addEventListener("click", e => {
   if (d.go === "parent") return showParent();
   if (d.list) return showList(d.list);
   if (d.sync) { const inp = app.querySelector(`[data-sheet="${d.sync}"]`); if (inp) { db[d.sync].sheet = inp.value.trim(); save(); } return syncSheet(d.sync); }
+  if (d.lvl) { const [id, n] = d.lvl.split("|"); db[id].level = +n; save(); return showKid(id); }
   if (d.sp) { const i = d.sp.indexOf("|"); db[d.sp.slice(0, i)].range = { sp: d.sp.slice(i + 1) }; save(); return showKid(d.sp.slice(0, i)); }
   if (d.sb) { const i = d.sb.indexOf("|"); db[d.sb.slice(0, i)].range = { sb: d.sb.slice(i + 1) }; save(); return showKid(d.sb.slice(0, i)); }
   if (d.rngall) { db[d.rngall].range = null; save(); return showKid(d.rngall); }
