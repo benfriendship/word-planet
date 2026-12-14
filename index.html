@@ -33,7 +33,7 @@
   .range { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; }
   .lvtag { font-size: 13px; color: var(--muted); text-align: right; margin: -6px 0 -10px; }
   .sbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .sbb { width: auto; border: 2px solid #eadfcd; background: #fff; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .sbb { width: auto; border: 2px solid #eadfcd; background: #fff; border-radius: 99px; padding: 8px 9px; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; }
   .sbb.on { border-color: var(--small); background: #f1ebff; color: #5b3fc4; }
   .range input { flex: 1; min-width: 0; padding: 10px; text-align: center; font-size: 20px; font-weight: 700; } .range .btn { width: auto; flex: none; }
   .btn { border: 0; border-radius: var(--radius); padding: 20px; font: inherit; font-size: 20px; font-weight: 700; color: #fff; cursor: pointer; box-shadow: 0 4px 0 #0002; }
@@ -128,19 +128,35 @@ function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
 
 function wordsOf(id) { return db[id].custom; }
 // 練習範圍：試算表有編號時，可以只練某幾號（例如 1～20）；沒設就練全部
-// 也可以選課本單元（例如 SB Unit 5 Group A），存成 { sb: "SB|5|A" }
+// 可以複選：編號範圍、整份清單、課本單元合在一起練，存成 { from, to, sp: ["Spelling Bee"], sb: ["SB|5|A", "SB|5|B"] }
+// 舊版一次只能選一個（sp、sb 是文字），讀到時自動轉成清單；試算表已經沒有的單元會略過，全都沒了就回到全部
 function rangeOf(id) {
   const r = db[id].range;
-  if (r && r.sb) return wordsOf(id).some(w => w.sb === r.sb) ? r : null;   // 試算表改掉這個單元 → 回到全部
-  if (r && r.sp) return wordsOf(id).some(w => w.sp === r.sp) ? r : null;
-  return r && r.from != null && r.to != null ? r : null;
+  if (!r) return null;
+  const arr = v => (Array.isArray(v) ? v : v ? [v] : []);
+  const sp = arr(r.sp).filter(x => wordsOf(id).some(w => w.sp === x)), sb = arr(r.sb).filter(x => wordsOf(id).some(w => w.sb === x));
+  const byNo = r.from != null && r.to != null;
+  return byNo || sp.length || sb.length ? { from: byNo ? r.from : null, to: byNo ? r.to : null, sp, sb } : null;
 }
+// 先排有編號的（照編號），再排課本單元（照試算表順序）；同一個字只出現一次
 function practiceWords(id) {
-  const r = rangeOf(id);
-  if (!r) return wordsOf(id);
-  if (r.sb) return wordsOf(id).filter(w => w.sb === r.sb).sort((a, b) => a.sbi - b.sbi);
-  if (r.sp) return wordsOf(id).filter(w => w.sp === r.sp).sort((a, b) => (a.no ?? 0) - (b.no ?? 0));
-  return wordsOf(id).filter(w => w.no != null && w.no >= r.from && w.no <= r.to);
+  const r = rangeOf(id), all = wordsOf(id);
+  if (!r) return all;
+  const byNo = all.filter(w => (w.sp && r.sp.includes(w.sp)) || (r.from != null && w.no != null && w.no >= r.from && w.no <= r.to))
+    .sort((a, b) => (a.no ?? 0) - (b.no ?? 0));
+  const bySb = sbGroups(id).filter(g => r.sb.includes(g)).flatMap(g => all.filter(w => w.sb === g).sort((a, b) => a.sbi - b.sbi));
+  return [...new Set([...byNo, ...bySb])];
+}
+// 點一下選、再點一下取消；全部取消就回到「全部」
+function toggleRange(id, kind, v) {
+  const r = rangeOf(id) || { from: null, to: null, sp: [], sb: [] };
+  if (kind === "no") r.from = r.to = null;
+  else {
+    r[kind] = r[kind].includes(v) ? r[kind].filter(x => x !== v) : [...r[kind], v];
+    if (kind === "sp" && r.sp.includes(v)) r.from = r.to = null;   // 整份清單已經包含編號範圍
+  }
+  db[id].range = r.from != null || r.sp.length || r.sb.length ? r : null;
+  save(); showKid(id);
 }
 const spLists = id => [...new Set(wordsOf(id).map(w => w.sp).filter(Boolean))];
 const sbGroups = id => [...new Set(wordsOf(id).map(w => w.sb).filter(Boolean))];
@@ -388,19 +404,20 @@ function levelCard(id) {
 function rangeCard(id) {
   const nums = numbers(id), sbs = sbGroups(id), sps = spLists(id);
   if (!nums.length && !sbs.length) return "";
-  const r = rangeOf(id), byNo = r && r.from != null;
-  const spBtn = sp => `<button class="sbb ${r && r.sp === sp ? "on" : ""}" data-sp="${id}|${esc(sp)}">📗 ${esc(sp)}</button>`;
-  const sbBtns = sbs.length || sps.length ? `<div class="sbs">${sps.map(spBtn).join("")}${sbs.map(sb => `<button class="sbb ${r && r.sb === sb ? "on" : ""}" data-sb="${id}|${esc(sb)}">📘 ${esc(sbLabel(sb))}</button>`).join("")}</div>` : "";
-  const cnt = practiceWords(id).length;
-  const now = !r ? `現在練全部 ${cnt} 個字` : r.sb ? `現在練 ${esc(sbLabel(r.sb))}，共 ${cnt} 個字` : r.sp ? `現在練 ${esc(r.sp)} 全部，共 ${cnt} 個字` : `現在練第 ${r.from}～${r.to} 號，共 ${cnt} 個字`;
-  if (!nums.length) return `<div class="card"><b>📌 練習範圍</b>${sbBtns}
-    <div class="range"><button class="btn gray" data-rngall="${id}" style="font-size:16px;padding:10px 14px">全部</button></div><div class="muted">${now}</div></div>`;
-  const from = byNo ? r.from : nums[0], to = byNo ? r.to : nums[nums.length - 1];
-  const box = (end, v) => `<input type="number" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" min="${nums[0]}" max="${nums[nums.length - 1]}" value="${v}" data-rng="${id}:${end}">`;
-  return `<div class="card"><b>📌 練習範圍</b>
-    <div class="range">${box("from", from)}<span>到</span>${box("to", to)}
-      <button class="btn gray" data-rngall="${id}" style="font-size:16px;padding:10px 14px">全部</button></div>
-    <div class="muted">可編號 ${nums[0]}～${nums[nums.length - 1]}。${now}</div>${sbBtns}</div>`;
+  const r = rangeOf(id), byNo = r && r.from != null, cnt = practiceWords(id).length;
+  const chip = (on, attr, text) => `<button class="sbb ${on ? "on" : ""}" aria-pressed="${!!on}" ${attr}>${on ? "✓ " : ""}${text}</button>`;
+  const chips = [
+    byNo ? chip(true, `data-rngno="${id}"`, `🔢 ${r.from}～${r.to} 號`) : "",
+    ...sps.map(sp => chip(r && r.sp.includes(sp), `data-sp="${id}|${esc(sp)}"`, `📗 ${esc(sp)}`)),
+    ...sbs.map(sb => chip(r && r.sb.includes(sb), `data-sb="${id}|${esc(sb)}"`, `📘 ${esc(sbLabel(sb))}`))
+  ].join("");
+  const allBtn = `<button class="btn gray" data-rngall="${id}" style="font-size:16px;padding:10px 14px">全部</button>`;
+  const lo = nums[0], hi = nums[nums.length - 1];
+  const box = (end, v, ph) => `<input type="number" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" min="${lo}" max="${hi}" value="${v}" placeholder="${ph}" data-rng="${id}:${end}">`;
+  return `<div class="card"><b>📌 練習範圍（可複選）</b>
+    <div class="range">${nums.length ? `${box("from", byNo ? r.from : "", lo)}<span>到</span>${box("to", byNo ? r.to : "", hi)}` : ""}${allBtn}</div>
+    ${chips ? `<div class="sbs">${chips}</div>` : ""}
+    <div class="muted" style="margin-top:8px">${r ? `已選的合起來共 ${cnt} 個字` : `現在練全部 ${cnt} 個字`}${nums.length ? `（編號 ${lo}～${hi}）` : ""}</div></div>`;
 }
 
 // --- 單字卡 ---
@@ -408,8 +425,8 @@ let deck = [], di = 0;
 function startCards() {
   if (!wordsOf(cur).length) return alert("還沒有單字喔！請爸爸媽媽到「⚙️ 家長區」加單字");
   if (!practiceWords(cur).length) return alert("這個範圍沒有單字，換一個範圍試試看");
-  // 有選範圍：範圍內每個字都看一遍（照編號順序）；沒選：挑 10 個最需要複習的
-  deck = rangeOf(cur) ? (rangeOf(cur).sb || rangeOf(cur).sp ? practiceWords(cur) : [...practiceWords(cur)].sort((a, b) => a.no - b.no)) : pickWords(cur, 10);
+  // 有選範圍：範圍內每個字都看一遍（照順序）；沒選：挑 10 個最需要複習的
+  deck = rangeOf(cur) ? practiceWords(cur) : pickWords(cur, 10);
   di = 0; prefetchAudio(deck); showCard();
 }
 function showCard() {
@@ -869,8 +886,9 @@ app.addEventListener("click", e => {
   if (d.list) return showList(d.list);
   if (d.sync) { const inp = app.querySelector(`[data-sheet="${d.sync}"]`); if (inp) { db[d.sync].sheet = inp.value.trim(); save(); } return syncSheet(d.sync); }
   if (d.lvl) { const [id, n] = d.lvl.split("|"); db[id].level = +n; save(); return showKid(id); }
-  if (d.sp) { const i = d.sp.indexOf("|"); db[d.sp.slice(0, i)].range = { sp: d.sp.slice(i + 1) }; save(); return showKid(d.sp.slice(0, i)); }
-  if (d.sb) { const i = d.sb.indexOf("|"); db[d.sb.slice(0, i)].range = { sb: d.sb.slice(i + 1) }; save(); return showKid(d.sb.slice(0, i)); }
+  if (d.sp) { const i = d.sp.indexOf("|"); return toggleRange(d.sp.slice(0, i), "sp", d.sp.slice(i + 1)); }
+  if (d.sb) { const i = d.sb.indexOf("|"); return toggleRange(d.sb.slice(0, i), "sb", d.sb.slice(i + 1)); }
+  if (d.rngno) return toggleRange(d.rngno, "no");
   if (d.rngall) { db[d.rngall].range = null; save(); return showKid(d.rngall); }
   if (d.say) return speak(d.say);
   if (d.sayzh) return speakZh(d.sayzh);
@@ -931,12 +949,14 @@ app.addEventListener("click", e => {
 });
 app.addEventListener("change", e => {
   if (e.target.dataset.rng) {
-    const [id, end] = e.target.dataset.rng.split(":"), nums = numbers(id), cr = rangeOf(id), r = cr && cr.from != null ? { ...cr } : { from: nums[0], to: nums[nums.length - 1] };
+    const [id, end] = e.target.dataset.rng.split(":"), nums = numbers(id), r = rangeOf(id) || { sp: [], sb: [] };
+    if (r.from == null) { r.from = nums[0]; r.to = nums[nums.length - 1]; }
     const v = parseInt(e.target.value, 10);
     if (!Number.isFinite(v)) return showKid(id);                  // 空白或亂打 → 還原
     r[end] = Math.min(nums[nums.length - 1], Math.max(nums[0], v)); // 超出範圍就拉回最小／最大編號
     if (r.from > r.to) [r.from, r.to] = end === "from" ? [r.from, r.from] : [r.to, r.to];
-    db[id].range = { from: r.from, to: r.to }; save(); return showKid(id);
+    r.sp = [];                                                     // 改用編號挑，就不練整份清單；課本單元保留
+    db[id].range = r; save(); return showKid(id);
   }
   if (e.target.dataset.sheet) { db[e.target.dataset.sheet].sheet = e.target.value.trim(); save(); return; }
   const id = e.target.dataset.name;
